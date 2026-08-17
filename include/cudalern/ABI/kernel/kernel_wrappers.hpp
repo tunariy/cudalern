@@ -28,7 +28,8 @@ template <typename Kernel, class... Args>
                                        std::size_t sharedMem, Stream stream,
                                        Args... args) {
     void* params[] = {(void*)&args...};
-    return cudaLaunchKernel(function, gridDim, blockDim, params, sharedMem, stream);
+    return cudaLaunchKernel(function, gridDim, blockDim,
+                            params, sharedMem, stream);
 }
 
 template <typename Kernel, class... Args>

@@ -1,31 +1,27 @@
-#include <array>
 #include <cudalern/Containers/NdArray.hpp>
 
 #include <benchtools/Benchmark/Benchmark.hpp>
 
+#include <array>
 #include <iostream>
 
 using namespace cudalern;
 
 static const std::array<size_t, 2> dims = {1024, 1024};
 
-void benchmark_matmul_1024() {
-    static auto A = NdArray<float, 2>::random_uniform(dims);
-    static auto B = NdArray<float, 2>::random_uniform(dims);
-    {
-        auto C = A * B;
-    }
-}
-
 auto main() -> int {
     cudalern::internal::InitializeContext(0);
 
-    benchtools::benchmark<benchtools::Policy::Wall>(
-        1000, benchtools::time_unit::nanoseconds, benchmark_matmul_1024);
+    static auto A = NdArray<float, 2>::random_uniform(dims);
+    static auto B = NdArray<float, 2>::random_uniform(dims);
+    auto test = [&]() { auto C = A * B; };
 
-    static auto D = NdArray<float, 3>::random_uniform(std::array{3ul, 3ul, 3ul});
+    auto profile =
+        benchtools::benchmark::Profile{.warmupIterations = 2,
+                                       .iterations = 1000,
+                                       .policy = benchtools::benchmark::Policy::Wall};
 
-    std::clog << D.print();
+    benchtools::benchmark::runBenchmark(profile, test);
 
     std::clog
         << std::endl;  // to get rid of the shitty ass % terminal content wrapper thingy

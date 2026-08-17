@@ -96,9 +96,4 @@ class allocator {...};
 
 ## TODO
 
-## Autograd and Training
-
-- [ ] Core Autograd
-- [ ] Neural Network Layers
-- [ ] Loss Functions
-- [ ] Optimizers
+### [Link to TODO](./.github/TODO.md)

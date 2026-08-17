@@ -7,7 +7,7 @@
 #include <vector>
 
 // -----------------------------------------------------------------------------
-// Test fixture – initializes CUDA context once for all tests
+// Ensure a warmed up kernel
 // -----------------------------------------------------------------------------
 class NdArrayTest : public ::testing::Test {
   protected:
@@ -15,7 +15,7 @@ class NdArrayTest : public ::testing::Test {
 };
 
 // -----------------------------------------------------------------------------
-// Scalar arithmetic tests (new array)
+// Scalar arithmetic tests
 // -----------------------------------------------------------------------------
 
 TEST_F(NdArrayTest, ScalarAdd) {
@@ -51,7 +51,7 @@ TEST_F(NdArrayTest, ScalarDiv) {
 }
 
 // -----------------------------------------------------------------------------
-// Array-array elementwise arithmetic tests (new array)
+// Array-array elementwise arithmetic tests
 // -----------------------------------------------------------------------------
 
 TEST_F(NdArrayTest, ArrayAdd) {
@@ -72,13 +72,21 @@ TEST_F(NdArrayTest, ArraySub) {
     EXPECT_EQ(host, expected);
 }
 
-TEST_F(NdArrayTest, ArrayMulElementwise) {
+TEST_F(NdArrayTest, ArrayModElementwise) {
     auto A = cudalern::NdArray<int, 2>::full({2, 2}, 5);
-    auto B = cudalern::NdArray<int, 2>::full({2, 2}, 3);
-    auto C = A % B;  // elementwise for rank=2 (matrix multiplication is for rank>=2 but
-                     // overloaded)
+    auto B = 2;
+    auto C = A % B;
     auto host = C.data();
-    std::vector<int> expected = {15, 15, 15, 15};
+    std::vector<int> expected = {1, 1, 1, 1};
+    EXPECT_EQ(host, expected);
+}
+
+TEST_F(NdArrayTest, ArrayMulElementwise) {
+    auto A = cudalern::NdArray<int, 3>::full({3, 3, 3}, 5);
+    auto B = cudalern::NdArray<int, 3>::full({3, 3, 3}, 5);
+    auto C = A * B;
+    auto host = C.data();
+    std::vector<int> expected(27, 25);
     EXPECT_EQ(host, expected);
 }
 
@@ -180,7 +188,7 @@ TEST_F(NdArrayTest, UnaryNegate) {
 }
 
 // -----------------------------------------------------------------------------
-// Comparison operators (return 0/1 arrays)
+// Comparison operators
 // -----------------------------------------------------------------------------
 
 TEST_F(NdArrayTest, CompareEqual) {
@@ -340,6 +348,7 @@ TEST_F(NdArrayTest, ElementwiseMulRank1) {
     std::vector<int> expected = {6, 6, 6};
     EXPECT_EQ(host, expected);
 }
+
 int main(int argc, char** argv) {
     ::testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();

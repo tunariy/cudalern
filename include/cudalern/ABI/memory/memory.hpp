@@ -8,8 +8,6 @@
 #include <cuda_runtime_api.h>
 #include <driver_types.h>
 
-#include <benchtools/Loggers/Logger.hpp>
-
 #include <cstddef>
 #include <cstdint>
 

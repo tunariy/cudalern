@@ -3,7 +3,7 @@ include(FetchContent)
 FetchContent_Declare(
     Benchtools
     GIT_REPOSITORY https://github.com/tunariy/benchmark.git
-    GIT_TAG v1.0
+    GIT_TAG dev
 )
 
 FetchContent_MakeAvailable(Benchtools)
@@ -24,7 +24,9 @@ target_include_directories(cudalern
 
 target_link_libraries(cudalern PUBLIC 
     CUDA::cudart
-    Benchtools::Timers
+    Benchtools::Timer
+    Benchtools::Logger
+    Benchtools::Benchmark
 )
 
 target_sources(cudalern

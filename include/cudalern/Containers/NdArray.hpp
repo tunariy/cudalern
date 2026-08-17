@@ -1,21 +1,21 @@
 #pragma once
 
-#include "cudalern/ABI/memory/memory.hpp"
-#include "cudalern/Core/err.hpp"
-#include <cstring>
 #include <cudalern/ABI/kernel/kernel.cuh>
 #include <cudalern/ABI/kernel/kernel_wrappers.hpp>
 #include <cudalern/ABI/memory/allocator.hpp>
+#include <cudalern/ABI/memory/memory.hpp>
 #include <cudalern/ABI/memory/stream.hpp>
 
 #include <cudalern/Core/Device/device.hpp>
 #include <cudalern/Core/core.hpp>
+#include <cudalern/Core/err.hpp>
 
 #include <cuda_runtime.h>
 #include <cuda_runtime_api.h>
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -120,7 +120,7 @@ class NdArray {
      * Construct from dimensions.
      * @param dims Dimensions array.
      */
-    explicit NdArray(const std::array<std::size_t, Rank>& dims) noexcept
+    explicit NdArray(const std::array<std::size_t, Rank>& dims) noexcept(0)
         : m_Dimensions(dims) {
         if (m_Size != 0) cleanup();
 
@@ -157,7 +157,7 @@ class NdArray {
      * Deep-copy from an NdView.
      * @param view Source view to copy.
      */
-    explicit NdArray(const NdView<T, Rank>& view) noexcept {
+    explicit NdArray(const NdView<T, Rank>& view) noexcept(0) {
         auto srcData = view.getShared();
         if (!srcData) {
             CUDALERN_CRITICAL(
@@ -191,7 +191,7 @@ class NdArray {
      */
     template <class... Sequence_t>
         requires((sizeof...(Sequence_t) <= Rank && ElementIterable<Sequence_t>) && ...)
-    explicit NdArray(Sequence_t... args) noexcept {
+    explicit NdArray(Sequence_t... args) noexcept(0) {
         static_assert(Rank > 0, "NdArray must have at least one dimension");
 
         if (m_Size != 0) this->cleanup();
@@ -319,7 +319,7 @@ class NdArray {
      */
     template <std::size_t diffRank>
         requires(Rank == diffRank && Rank >= 2)
-    NdArray<T, Rank> operator*(const NdArray<T, diffRank>& rhs) noexcept {
+    NdArray<T, Rank> operator*(const NdArray<T, diffRank>& rhs) noexcept(0) {
         static_assert(Rank >= 2);
 
         if (!m_Data || !rhs.m_Data) return NdArray<T, Rank>();
@@ -434,7 +434,7 @@ class NdArray {
      * Element-wise negation.
      * @return Result array.
      */
-    NdArray<T, Rank> operator-() const noexcept {
+    NdArray<T, Rank> operator-() const noexcept(0) {
         if (!m_Data || m_Size == 0) return NdArray<T, Rank>();
         NdArray<T, Rank> result(m_Dimensions);
         cudalernErr err = launchKernel1D(kernel::negate_kernel<T>, 0, m_Stream, m_Size,
@@ -565,20 +565,18 @@ class NdArray {
     }
 
     /**
-     * Element-wise multiplication.
+     * Element-wise mod
      * @param rhs Right-hand array.
      * @return Result array.
      */
-    NdArray<T, Rank> operator%(const NdArray<T, Rank>& rhs) const noexcept {
-        if (!m_Data || !rhs.m_Data || m_Size != rhs.m_Size) return NdArray<T, Rank>();
-        for (size_t d = 0; d < Rank; ++d)
-            if (m_Dimensions[d] != rhs.m_Dimensions[d]) return NdArray<T, Rank>();
+    NdArray<T, Rank> operator%(const T& val) const noexcept {
+        if (!m_Data) return NdArray<T, Rank>();
 
         NdArray<T, Rank> result(m_Dimensions);
         cudalernErr err =
-            launchKernel1D((void (*)(T*, const T*, const T*, uint32_t))kernel::mul<T>, 0,
-                           m_Stream, m_Size, result.m_Data.get(), m_Data.get(),
-                           rhs.m_Data.get(), static_cast<uint32_t>(m_Size));
+            launchKernel1D((void (*)(T*, const T*, T, uint32_t))kernel::mod_kernel<T>, 0,
+                           m_Stream, m_Size, result.m_Data.get(), m_Data.get(), val,
+                           static_cast<uint32_t>(m_Size));
         if (err) return NdArray<T, Rank>();
 
         this->synchronize();
@@ -594,7 +592,21 @@ class NdArray {
     template <std::size_t diffRank>
         requires(Rank == diffRank && Rank == 1)
     NdArray<T, Rank> operator*(const NdArray<T, diffRank>& rhs) const noexcept {
-        return (*this) % rhs;
+        if (!m_Data || !rhs.m_Data || m_Size != rhs.m_Size) return NdArray<T, Rank>();
+        for (size_t d = 0; d < Rank; ++d)
+            if (m_Dimensions[d] != rhs.m_Dimensions[d]) return NdArray<T, Rank>();
+
+        NdArray<T, Rank> result(m_Dimensions);
+        cudalernErr err =
+            launchKernel1D((void (*)(T*, const T*, const T*, uint32_t))kernel::mul<T>, 0,
+                           m_Stream, m_Size, result.m_Data.get(), m_Data.get(),
+                           rhs.m_Data.get(), static_cast<uint32_t>(m_Size));
+        if (err) return NdArray<T, Rank>();
+
+        this->synchronize();
+        result.synchronize();
+
+        return result;
     }
 
     /**

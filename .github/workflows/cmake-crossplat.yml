@@ -37,17 +37,13 @@ jobs:
       if: runner.os == 'Windows'
       uses: ilammy/msvc-dev-cmd@v1
 
-    - name: Install CUDA (Linux)
-      if: runner.os == 'Linux'
-      uses: ezaquarii/cuda-toolkit@v1
+    
+    - uses: Jimver/cuda-toolkit@v0.2.36
+      id: cuda-toolkit
       with:
-        version: '13.1'
+        cuda: '13.2.0'
 
-    - name: Install CUDA (Windows)
-      if: runner.os == 'Windows'
-      uses: Jimver/cuda-toolkit@v0.2.12
-      with:
-        cuda: '13.1.0'
+    - run: nvcc -V
 
     - name: Install Linux dependencies
       if: runner.os == 'Linux'

@@ -2,7 +2,7 @@
 
 #include "driver_types.h"
 
-#include "benchtools/Loggers/Logger.hpp"
+#include "benchtools/Logger/Logger.hpp"
 
 #include <string>
 
