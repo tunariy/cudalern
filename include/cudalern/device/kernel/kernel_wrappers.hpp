@@ -1,14 +1,16 @@
 #pragma once
 
-#include <cmath>
-#include <cudalern/ABI/memory/stream.hpp>
-#include <cudalern/Core/Device/device.hpp>
-#include <cudalern/Core/core.hpp>
+#include <cudalern/core.hpp>
+#include <cudalern/device/device.hpp>
+#include <cudalern/device/memory.hpp>
+#include <cudalern/device/stream.hpp>
 
 #include <cuda_runtime.h>
 #include <driver_types.h>
 
+#include <cmath>
 #include <cstddef>
+#include <cstdlib>
 #include <type_traits>
 #include <utility>
 
@@ -28,8 +30,7 @@ template <typename Kernel, class... Args>
                                        std::size_t sharedMem, Stream stream,
                                        Args... args) {
     void* params[] = {(void*)&args...};
-    return cudaLaunchKernel(function, gridDim, blockDim,
-                            params, sharedMem, stream);
+    return cudaLaunchKernel(function, gridDim, blockDim, params, sharedMem, stream);
 }
 
 template <typename Kernel, class... Args>

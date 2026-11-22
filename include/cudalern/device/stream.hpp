@@ -1,12 +1,11 @@
-// Stream.hpp
 #pragma once
 
-#include "cudalern/Core/core.hpp"
-#include "driver_types.h"
+#include <driver_types.h>
 
 #include <memory>
 
 namespace cudalern {
+using cudalernErr = cudaError_t;
 
 class Stream {
   public:

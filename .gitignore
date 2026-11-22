@@ -9,3 +9,6 @@ build
 Testing
 benchtools_results
 *.ini
+
+
+.github/notes.md

@@ -1,5 +1,7 @@
 #pragma once
-#include "cudalern/Core/core.hpp"
+
+#include "cudalern/core.hpp"
+#include "cudalern/err.hpp"
 
 #include <driver_types.h>
 
@@ -11,9 +13,8 @@ namespace internal {
 
     /**
      * @brief Set the current device context
-     *
      * @param deviceID id of the device
-     * @return error_t
+     * @return cudalernErr
      */
     [[nodiscard]] cudalernErr
     setDevice(int deviceID = cudalern::internal::DEFAULT_DEVICE) noexcept;
@@ -78,7 +79,6 @@ class DeviceProperties {
   private:
     /**
      * @brief Get the device properties of a specific device
-     *
      * @param device device id (default = 0)
      */
     DeviceProperties(int device = cudalern::internal::DEFAULT_DEVICE) noexcept;
@@ -112,9 +112,9 @@ class DeviceMemoryState {
         return singleton;
     }
 
-    [[nodiscard]] size_t getFreeAmount() const noexcept { return m_FreeAmount; }
-    [[nodiscard]] size_t getTotalAmount() const noexcept { return m_TotalAmount; }
-    [[nodiscard]] size_t getUsedAmount() const noexcept { return m_UsedAmount; }
+    [[nodiscard]] std::size_t getFreeAmount() const noexcept { return m_FreeAmount; }
+    [[nodiscard]] std::size_t getTotalAmount() const noexcept { return m_TotalAmount; }
+    [[nodiscard]] std::size_t getUsedAmount() const noexcept { return m_UsedAmount; }
 
     friend class DeviceInfo;
     friend __host__ std::string format(std::ostream&, const DeviceMemoryState&);
@@ -123,12 +123,13 @@ class DeviceMemoryState {
     DeviceMemoryState(int device = cudalern::internal::DEFAULT_DEVICE) noexcept;
 
   private:
-    size_t m_TotalAmount;
-    size_t m_UsedAmount;
-    size_t m_FreeAmount;
+    std::size_t m_TotalAmount;
+    std::size_t m_UsedAmount;
+    std::size_t m_FreeAmount;
 };
 
-struct DeviceInfo {
+class DeviceInfo {
+  public:
     static DeviceProperties& Properties(int device = internal::DEFAULT_DEVICE) noexcept;
 
     static DeviceMemoryState&
@@ -138,7 +139,7 @@ struct DeviceInfo {
 class DeviceAPI {
   public:
     DeviceAPI(int device = cudalern::internal::DEFAULT_DEVICE) noexcept
-        : m_deviceID(device), m_Props(DeviceInfo::Properties(device)) {}
+        : m_Props(DeviceInfo::Properties(device)), m_deviceID(device) {}
 
     [[nodiscard]] cudalernErr setDevice(int deviceID) noexcept {
         m_deviceID = deviceID;

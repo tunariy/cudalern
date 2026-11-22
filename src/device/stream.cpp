@@ -1,8 +1,7 @@
-#include "cudalern/ABI/memory/stream.hpp"
-#include "cudalern/Core/core.hpp"
-#include "cudalern/Core/err.hpp"
+#include <cudalern/device/stream.hpp>
 
-#include "cuda_runtime_api.h"
+#include <cuda_runtime_api.h>
+#include <cudalern/err.hpp>
 
 #include <memory>
 #include <utility>
@@ -11,9 +10,9 @@ namespace cudalern {
 
 struct StreamDeleter {
     void operator()(cudaStream_t* ptr) const noexcept {
-        if (ptr && *ptr) {
+        if (ptr && *ptr) {  // isnt this UB??
             auto err = cudaStreamDestroy(*ptr);
-            if (err) CUDALERN_ERROR_MESSAGE("Failed to destroy stream", err);
+            if (err) printErr("cudalern Failed to destroy stream", err);
             return;
         }
     }

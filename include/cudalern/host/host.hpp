@@ -1,8 +1,10 @@
 #pragma once
 
-#include "cudalern/Core/core.hpp"
+#include "device_types.h"
 
 #include <cstdint>
+#include <iostream>
+
 #if defined(_WIN32)
     #include <Windows.h>
 #elif defined(__unix__)
@@ -42,11 +44,9 @@ namespace internal {
         return info.freeram;
     }
 
-#else
+#else  // MAC_OS and other
     inline uint64_t getHostMemoryBytes() {
-        long pages = sysconf(_SC_PHYS_PAGES);
-        long page_size = sysconf(_SC_PAGE_SIZE);
-        return pages * page_size;
+        return 0;
     }
 
     inline uint64_t getHostFreeMemoryBytes() {
@@ -81,7 +81,7 @@ namespace internal {
         [[nodiscard]] size_t getTotalAmount() const noexcept { return m_TotalAmount; }
         [[nodiscard]] size_t getUsedAmount() const noexcept { return m_UsedAmount; }
 
-        friend class HostInfo;
+        friend struct HostInfo;
         friend __host__ std::string format(std::ostream&, const HostMemoryState&);
 
       private:

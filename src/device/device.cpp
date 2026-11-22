@@ -1,47 +1,42 @@
-#include "cudalern/Core/Device/device.hpp"
-#include "cudalern/ABI/kernel/kernel.cuh"
-#include "cudalern/ABI/memory/stream.hpp"
-
-#include "cudalern/Core/core.hpp"
+#include "cudalern/device/device.hpp"
+#include "cudalern/core.hpp"
+#include "cudalern/device/kernel/kernel.cuh"
+#include "cudalern/device/stream.hpp"
 
 #include <cuda_runtime_api.h>
-
 #include <driver_types.h>
+
 #include <iostream>
 #include <ostream>
 #include <sstream>
 #include <string>
 
 namespace cudalern {
+// Defined here (not in kernel.cuh) so it has exactly one definition under -rdc=true
+__global__ void kernel::emptyCall() {}
+
 
 namespace internal {
 
     [[nodiscard]] __host__ cudalernErr setDevice(int deviceID) noexcept {
-        auto err = cudaSetDevice(deviceID);
-        if (err)
-            CUDALERN_ERROR_MESSAGE("Failed to set device! ", err);
-        else
-            CUDALERN_INFO("Device is now set to: " + std::to_string(deviceID));
-        return err;
+        auto errState = cudaSetDevice(deviceID);
+        printErr("setDevice failed!", errState);
+
+        return errState;
     }
 
     __host__ void InitializeContext(int device) {
         [[maybe_unused]] auto err = setDevice(device);
-        if (err) CUDALERN_ERROR_MESSAGE("Failed to set device! ", err);
 
-        CUDALERN_INFO("Initializing context for device: " + std::to_string(device));
+        // CUDALERN_INFO("Initializing context for device: " + std::to_string(device));
 
         // Warmup the kernel
         Stream stream{};
         err = cudaLaunchKernel((void*)kernel::emptyCall, 1, 1, nullptr, 0, stream);
-        if (err)
-            CUDALERN_ERROR_MESSAGE("Failed to warmup the kernel! ", err);
+        printErr("Kernel warmup failed!", err);
 
         cudaDeviceSynchronize();
-        if (err)
-            CUDALERN_ERROR_MESSAGE("Failed to synch the device! ", err);
-
-        CUDALERN_INFO(format(DeviceInfo::Properties(cudalern::internal::DEFAULT_DEVICE)));
+        printErr("Could not synchronize post-warmup", err);
     }
 }  // namespace internal
 
@@ -49,7 +44,7 @@ DeviceProperties::DeviceProperties(int device) noexcept {
 
     m_deviceID = device;
     auto err = cudaGetDeviceProperties(&m_DeviceProps, device);
-    if (err) CUDALERN_ERROR_MESSAGE("Failed to get device props!", err);
+    printErr("Failed to get device props!", err);
 
     m_name = m_DeviceProps.name;
     m_totalGlobalMem = m_DeviceProps.totalGlobalMem;
@@ -72,9 +67,7 @@ DeviceProperties::DeviceProperties(int device) noexcept {
 
 DeviceMemoryState::DeviceMemoryState(int device) noexcept {
     auto err = cudaMemGetInfo(&m_FreeAmount, &m_TotalAmount);
-    if (err)
-        CUDALERN_ERROR_MESSAGE(
-            "Failed to retrieve memory info from the current context device", err);
+    printErr("Failed to get mem info!", err);
 
     m_UsedAmount = m_TotalAmount - m_FreeAmount;
 }
@@ -89,6 +82,7 @@ DeviceMemoryState& DeviceInfo::MemoryStatus(int device) noexcept {
 
 [[nodiscard]] __host__ std::string format(std::ostream& stream,
                                           const DeviceMemoryState& memStatus) {
+    using namespace internal;
     std::stringstream ss;
     ss << "Free amount: " << (memStatus.m_FreeAmount / MB) << "MB" << std::endl
        << "Used amount: " << (memStatus.m_UsedAmount / MB) << "MB" << std::endl
@@ -98,6 +92,7 @@ DeviceMemoryState& DeviceInfo::MemoryStatus(int device) noexcept {
 }
 
 [[nodiscard]] __host__ std::string format(const DeviceProperties& devProps) {
+    using namespace internal;
     std::stringstream ss;
     ss << "Device Properties:\n"
        << "--------------------------------\n"
