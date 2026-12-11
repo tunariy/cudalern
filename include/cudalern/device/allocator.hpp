@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cuda_runtime.h"
 #include "cudalern/device/memory.hpp"
 #include <cudalern/core.hpp>
 #include <cudalern/device/stream.hpp>
@@ -12,6 +13,10 @@
 
 namespace cudalern {
 
+namespace internal {
+    class EBO {};
+}  // namespace internal
+
 inline Stream globalStream{nullptr};
 
 enum class allocatorPolicy : uint8_t {
@@ -21,7 +26,7 @@ enum class allocatorPolicy : uint8_t {
 };
 
 template <class T>
-class allocator {
+class allocator : internal::EBO {
   public:
     using value_type = T;
 
@@ -58,10 +63,10 @@ class allocator {
 
 template <class T>
 struct DeviceDeleter {
-    explicit DeviceDeleter(Stream& s) : m_Stream(s) {}
+    explicit DeviceDeleter(Stream& s) noexcept(0) : m_Stream(s) {}
 
-    void operator()(T* ptr) noexcept(0) {
-        allocator<T>::deallocate(ptr, allocatorPolicy::Device, m_Stream);
+    void operator()(T* _) noexcept(0) {
+        allocator<T>::deallocate(_, allocatorPolicy::Device, m_Stream);
     }
 
   private:
@@ -70,20 +75,62 @@ struct DeviceDeleter {
 
 template <class T>
 struct HostMappedDeleter {
-    void operator()(T* ptr) noexcept(0) {
-        allocator<T>::deallocate(ptr, allocatorPolicy::HostMapped);
+    void operator()(T* _) noexcept(0) {
+        allocator<T>::deallocate(_, allocatorPolicy::HostMapped);
     }
 };
 
 template <class T>
 struct ManagedDeleter {
-    explicit ManagedDeleter(Stream& s) : m_Stream(s) {}
+    explicit ManagedDeleter(Stream& s) noexcept(0) : m_Stream(s) {}
 
-    void operator()(T* ptr) noexcept(0) {
-        allocator<T>::deallocate(ptr, allocatorPolicy::Managed, m_Stream);
+    void operator()(T* _) noexcept(0) {
+        allocator<T>::deallocate(_, allocatorPolicy::Managed, m_Stream);
     }
 
   private:
     Stream& m_Stream;
 };
+
+}  // namespace cudalern
+
+namespace cudalern {
+
+template <class T>
+    requires(CUDACompatible<T>)
+class pool_allocator {
+  public:
+    pool_allocator(int device = cudalern::internal::DEFAULT_DEVICE) {
+        cudaMemPoolProps poolProps = {};
+        poolProps_.allocType = cudaMemAllocationTypePinned;
+        poolProps_.location.id = device;
+        poolProps_.location.type = cudaMemLocationTypeDevice;
+
+        cudaMemPoolCreate(&memPool_, &poolProps);
+    }
+
+    pool_allocator(const pool_allocator&) = delete;
+    pool_allocator& operator=(const pool_allocator&) = delete;
+
+    pool_allocator(pool_allocator&&) noexcept = default;
+    pool_allocator& operator=(pool_allocator&&) noexcept = default;
+
+    T* allocate(std::size_t n) noexcept(0) {
+        cudalernErr errState{cudaSuccess};
+        T* temp;
+
+        errState = cudaMallocAsync(&temp, n, memPool_, stream_);
+
+        if (errState) throw std::bad_alloc();
+    }
+
+    void deallocate(T* ptr) noexcept(0) {
+    }
+
+  private:
+    cudaMemPool_t memPool_;
+    cudaMemPoolProps poolProps_{};
+    Stream& stream_;
+};
+
 }  // namespace cudalern

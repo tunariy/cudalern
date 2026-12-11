@@ -12,9 +12,8 @@
 #include <string>
 
 namespace cudalern {
-// Defined here (not in kernel.cuh) so it has exactly one definition under -rdc=true
-__global__ void kernel::emptyCall() {}
 
+__global__ void kernel::emptyCall() {}
 
 namespace internal {
 

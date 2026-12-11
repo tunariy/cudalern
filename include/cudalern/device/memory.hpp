@@ -16,6 +16,21 @@
 
 namespace cudalern {
 
+namespace internal {
+    /**
+     * @brief Allocate `n` elements of `kind` memory, owned by a shared_ptr.
+     */
+    template <class T>
+        requires(CUDACompatible<T>)
+    [[nodiscard]] std::shared_ptr<T> makeShared(std::size_t n, allocKind kind,
+                                                Stream stream) {
+        T* ptr = allocate<T>(n, kind, stream);
+        return std::shared_ptr<T>(ptr, [kind, stream](T* p) mutable {
+            if (p) deallocate(p, kind, stream);
+        });
+    }
+}  // namespace internal
+
 template <class T>
     requires(CUDACompatible<T>)
 [[nodiscard]] T* allocate(std::size_t n, allocKind memKind, Stream& stream) noexcept(0) {

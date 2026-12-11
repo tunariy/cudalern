@@ -1,5 +1,7 @@
 #pragma once
 
+#include "cudalern/err.hpp"
+#include <cuda_runtime_api.h>
 #include <driver_types.h>
 
 #include <memory>
@@ -23,17 +25,19 @@ class Stream {
 
     ~Stream();
 
-    operator cudaStream_t() const noexcept;
+    operator cudaStream_t() const noexcept(0);
 
-    [[nodiscard]] auto operator*() const noexcept -> cudaStream_t;
+    [[nodiscard]] auto operator*() const noexcept(0) -> cudaStream_t;
 
-    [[nodiscard]] auto get() const noexcept -> cudaStream_t;
+    [[nodiscard]] auto get() const noexcept(0) -> cudaStream_t;
 
-    [[nodiscard]] auto synchronize() const -> cudalernErr;
+    [[nodiscard]] auto synchronize() const noexcept(0) -> cudalernErr;
 
-    [[nodiscard]] auto valid() const noexcept -> bool;
+    [[nodiscard]] auto wait(cudaEvent_t event) const noexcept(0) -> cudalernErr;
 
-    [[nodiscard]] auto reset() -> cudalernErr;
+    [[nodiscard]] auto valid() const noexcept(0) -> bool;
+
+    [[nodiscard]] auto reset() noexcept(0) -> cudalernErr;
 
     auto take(cudaStream_t stream) noexcept -> void;
 

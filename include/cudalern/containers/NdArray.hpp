@@ -29,23 +29,6 @@
 
 namespace cudalern {
 
-namespace internal {
-    /**
-     * @brief Allocate `n` elements of `kind` memory, owned by a shared_ptr.
-     * The deleter keeps its own copy of the stream, so the buffer can outlive
-     * the object that allocated it.
-     */
-    template <class T>
-        requires(CUDACompatible<T>)
-    [[nodiscard]] std::shared_ptr<T> makeShared(std::size_t n, allocKind kind,
-                                                Stream stream) {
-        T* ptr = allocate<T>(n, kind, stream);
-        return std::shared_ptr<T>(ptr, [kind, stream](T* p) mutable {
-            if (p) deallocate(p, kind, stream);
-        });
-    }
-}  // namespace internal
-
 template <class T, std::size_t Rank>
 class NdView {
     std::weak_ptr<T> m_Data;
@@ -132,7 +115,6 @@ class NdArray {
     using BinaryKernel = void (*)(T*, const T*, const T*, uint32_t);
 
     std::shared_ptr<T> m_Data{};
-    // Stream is a shared handle; mutable so const members can enqueue work on it.
     mutable Stream m_Stream{};
     std::array<std::size_t, Rank> m_Dimensions{};
     std::array<std::size_t, Rank> m_Strides{};
@@ -328,8 +310,7 @@ class NdArray {
             internal::makeShared<T>(totalElems, allocKind::Device, m_Stream), resultDims,
             m_Stream);
 
-        // Upload shape metadata. Buffers are freed stream-ordered on m_Stream,
-        // so they stay valid until the kernel below has finished.
+        // Lambda to upload upload shape metadata
         auto upload = [this](const std::array<std::size_t, Rank>& src) {
             auto buf =
                 internal::makeShared<std::size_t>(Rank, allocKind::Device, m_Stream);
@@ -609,10 +590,13 @@ class NdArray {
      * Release ownership of device pointer.
      * @return Raw device pointer.
      */
-    [[nodiscard]] T* release() noexcept {
-        auto temp{m_Data.get()};
-        m_Data = std::shared_ptr<T>{nullptr, [](T*) {}};
+    [[nodiscard]] std::shared_ptr<T> release() noexcept {
+        std::shared_ptr<T> temp{m_Data};
+        m_Data = std::shared_ptr<T>{nullptr, [](T* _) { delete _; }};
+
         m_Size = {};
+        m_Dimensions = {};
+        m_Strides = {};
 
         return temp;
     }
